@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NY Macro Entry Checker</title>
+<meta name="description" content="Gate-by-gate entry checker for the NY Macro Framework. Subnalysis.">
+<meta name="theme-color" content="#0B0E14">
+<meta name="color-scheme" content="dark light">
+<script>try{var t=localStorage.getItem("nymf_theme");document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NY Checker">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* Matches the Subnalysis site: dark-first, thin borders, small radii, Geist + Geist Mono, amber accent. Light via data-theme="light". */
+:root{
+  --bg:#0b0e14; --panel:#161b24; --field:#0b0e14; --line:#262d3a; --ink:#e6e9ef; --mute:#8a93a6; --dim:#5a6273;
+  --brass:#e0a52e; --brass-t:rgba(224,165,46,.10); --brass-b:rgba(224,165,46,.30);
+  --go:#3fb36b; --go-t:rgba(63,179,107,.10); --go-b:rgba(63,179,107,.35);
+  --stop:#e5594e; --stop-t:rgba(229,89,78,.10); --stop-b:rgba(229,89,78,.35);
+  --warn:#e0a52e; --warn-t:rgba(224,165,46,.10); --core:#5b8dbf; --navy-t:rgba(138,147,166,.08); --on:#0b0e14;
+  --barbg:#161b24; --baron:#e6e9ef; color-scheme:dark;
+  --sans:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace; --serif:var(--sans);
+}
+:root[data-theme="light"]{
+  --bg:#f5f6f8; --panel:#ffffff; --field:#f5f6f8; --line:#dde1e8; --ink:#12151c; --mute:#565f70; --dim:#8a93a6;
+  --brass:#b9822a; --brass-t:rgba(185,130,42,.10); --brass-b:rgba(185,130,42,.35);
+  --go:#1f8a4c; --go-t:rgba(31,138,76,.09); --go-b:rgba(31,138,76,.35);
+  --stop:#c43e30; --stop-t:rgba(196,62,48,.08); --stop-b:rgba(196,62,48,.35);
+  --warn:#b9822a; --warn-t:rgba(185,130,42,.10); --core:#3b6e9e; --navy-t:rgba(86,95,112,.07); --on:#ffffff;
+  --barbg:#ffffff; --baron:#12151c; color-scheme:light}
+*{box-sizing:border-box}
+html{-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--sans);margin:0;-webkit-text-size-adjust:100%;counter-reset:st;-webkit-font-smoothing:antialiased;
+  padding-block:calc(12px + env(safe-area-inset-top,0px)) 150px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+main{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+header{display:flex;flex-direction:column;gap:10px;padding:2px 0 4px;border-bottom:1px solid var(--line);margin-bottom:2px;padding-bottom:14px}
+.mast{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.logo{display:block;height:auto;width:112px}.logo.d{display:block}.logo.l{display:none}
+:root[data-theme="light"] .logo.d{display:none}:root[data-theme="light"] .logo.l{display:block}
+.mr{display:flex;align-items:center;gap:10px}
+.date{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.tt{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;background:none;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:5px 8px;min-height:28px;cursor:pointer}
+.tt:hover{color:var(--ink)}
+h1{font:600 22px/1.2 var(--sans);margin:0;letter-spacing:-.01em}
+header .sub{font:400 12.5px/1.5 var(--sans);color:var(--mute);margin:0;padding:0;display:block}
+section.step{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0;counter-increment:st}
+h2{font:600 12px/1.2 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+section.step>h2::before{content:counter(st,decimal-leading-zero);font:500 11px var(--mono);color:var(--brass);letter-spacing:0}
+.tag{font:500 9.5px var(--mono);letter-spacing:.06em;color:var(--brass);background:var(--brass-t);border:1px solid var(--brass-b);border-radius:4px;padding:2px 6px;text-transform:uppercase}
+.note{font:400 12px/1.5 var(--sans);color:var(--mute);margin:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.f{display:flex;flex-direction:column;gap:5px;font:500 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);min-width:0}
+input[type=text],select{font:500 16px var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:10px 12px;width:100%;min-height:46px;-webkit-appearance:none;appearance:none;letter-spacing:0;text-transform:none}
+select{font-family:var(--sans);font-weight:500;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 17px) 52%,calc(100% - 12px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
+input::placeholder{color:var(--dim);opacity:.7}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:0;border-color:var(--brass);box-shadow:0 0 0 1px var(--brass-b)}
+.tick:has(input:focus-visible),.grow:has(input:focus-visible){box-shadow:0 0 0 1px var(--brass-b);border-color:var(--brass)}
+.tick input,.grow input{-webkit-appearance:none;appearance:none;width:24px;height:24px;border:1.5px solid var(--mute);border-radius:5px;margin:0;flex:none;background:transparent;display:grid;place-content:center;cursor:pointer}
+.tick input::after,.grow input::after{content:'';width:11px;height:6px;border-left:2.5px solid var(--on);border-bottom:2.5px solid var(--on);transform:rotate(-48deg) scale(0) translate(1px,-1px);transition:transform .12s}
+.tick input:checked,.grow input:checked{background:var(--go);border-color:var(--go)}
+.tick input:checked::after,.grow input:checked::after{transform:rotate(-48deg) scale(1) translate(1px,-1px)}
+.tick{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);background:var(--field);border-radius:6px;cursor:pointer;min-height:48px;font:400 13.5px/1.4 var(--sans)}
+.tick:has(input:checked){background:var(--go-t);border-color:var(--go-b)}
+.tick.bad:has(input:checked){background:var(--stop-t);border-color:var(--stop-b)}
+.tick.bad input:checked{background:var(--stop);border-color:var(--stop)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{font:600 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;background:var(--field);color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:12px;min-height:46px;cursor:pointer}
+#long[aria-pressed=true]{background:var(--go-t);border-color:var(--go-b);color:var(--go)}
+#short[aria-pressed=true]{background:var(--stop-t);border-color:var(--stop-b);color:var(--stop)}
+.state{display:flex;justify-content:space-between;align-items:center;gap:10px;border-radius:6px;padding:10px 12px;font:600 13px var(--sans);border:1px solid var(--line)}
+.state small{display:block;font:400 11.5px var(--sans);opacity:.85;margin-top:1px}
+.state>span:last-child{font:600 12px var(--mono);white-space:nowrap}
+.state.go{background:var(--go-t);color:var(--go);border-color:var(--go-b)}.state.wa{background:var(--warn-t);color:var(--warn);border-color:var(--brass-b)}.state.st{background:var(--stop-t);color:var(--stop);border-color:var(--stop-b)}.state.nu{background:var(--navy-t);color:var(--ink)}
+#gates{display:flex;flex-direction:column;gap:8px}
+.gate{border:1px solid var(--line);border-radius:6px;background:var(--field);overflow:hidden}
+.gate:has(.gc:checked){border-color:var(--go-b);background:var(--go-t)}
+.grow{display:flex;align-items:center;gap:12px;padding:10px 12px;cursor:pointer;min-height:56px}
+.gn{font:500 13px var(--mono);color:var(--brass);width:16px;text-align:center;flex:none}
+.gtt{flex:1;min-width:0}
+.gtt b{display:block;font:600 14px/1.3 var(--sans)}
+.gtt small{font:500 10.5px var(--mono);letter-spacing:.04em;color:var(--dim);text-transform:uppercase}
+.pill{font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);flex:none}.pill.p{color:var(--go)}
+details summary{font:500 11.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--brass);padding:9px 12px;cursor:pointer;list-style:none;border-top:1px solid var(--line)}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:'+ '}details[open] summary::before{content:'– '}
+ul.sub{margin:0;padding:4px 12px 12px 30px;font:400 13px/1.5 var(--sans);color:var(--mute);display:grid;gap:7px}
+ul.sub li::marker{color:var(--brass)}
+.fold{border:1px solid var(--line);border-radius:6px;background:var(--field)}
+.fold>summary{font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);padding:13px 12px;border:0;min-height:46px;display:flex;align-items:center}
+.fold>summary::before{color:var(--brass);margin-right:8px}
+.fold[open]>summary{border-bottom:1px solid var(--line)}
+.fold .inner{padding:12px;display:flex;flex-direction:column;gap:8px}
+#result{display:flex;flex-direction:column;gap:10px}
+.vh{font:600 12px var(--sans);letter-spacing:.08em;text-transform:uppercase}
+.big{border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:8px;border:1px solid currentColor}
+.big .v{font:600 34px/1.05 var(--mono);letter-spacing:-.02em}
+.big ul{margin:0;padding-left:18px;font:400 13px/1.5 var(--sans);display:flex;flex-direction:column;gap:4px;color:var(--ink)}
+.big div{font:400 13px/1.5 var(--sans);color:var(--ink)}
+.go{background:var(--go-t);color:var(--go)} .wa{background:var(--warn-t);color:var(--warn)} .st{background:var(--stop-t);color:var(--stop)} .nu{background:var(--navy-t);color:var(--ink)}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kv div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0}
+.kv small{display:block;font:500 10px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.kv b{font:600 20px/1.3 var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.after{font:400 12.5px/1.5 var(--sans);color:var(--mute);display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--brass);border-radius:6px;padding:12px 14px}
+.after b{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+button.link{font:500 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;background:transparent;border:1px solid var(--line);color:var(--mute);border-radius:6px;padding:12px;min-height:46px;cursor:pointer}
+button.link:hover{color:var(--ink)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--barbg);color:var(--baron);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
+.bar>div{max-width:620px;margin:0 auto;display:flex;align-items:center;gap:12px;cursor:pointer}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.bar .t{flex:1;min-width:0;font:600 19px/1 var(--mono);letter-spacing:-.01em}
+.bar .t small{display:block;font:500 10.5px var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-top:5px}
+.chips{display:flex;gap:4px;margin-top:7px}
+.chips i{width:16px;height:4px;border-radius:2px;background:var(--line)}
+.chips i.on{background:var(--go)}.chips i.core{height:6px;margin-top:-1px}
+.bar .s{font:600 26px/1 var(--mono);font-variant-numeric:tabular-nums}
+.hint{display:none;font:400 12px var(--sans);color:var(--mute);gap:10px;align-items:center;justify-content:space-between;background:var(--brass-t);border:1px solid var(--brass-b);border-radius:6px;padding:10px 12px}
+.hint.show{display:flex}.hint button{font:500 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;background:none;border:0;color:var(--brass);padding:4px;min-height:32px;cursor:pointer}
+section.step:has(#play) .row{grid-template-columns:1fr}
+footer{font:400 11px/1.6 var(--sans);color:var(--dim);text-align:center;padding:8px 0}footer a{color:var(--brass);text-decoration:none;font-weight:500}
+@media (max-width:360px){.row{gap:8px}.big .v{font-size:28px}}
+</style>
+
+<main>
+  <header>
+    <div class="mast"><img class="logo l" src="logo-light.png" alt="Subnalysis" width="128" height="30"><img class="logo d" src="logo-dark.png" alt="Subnalysis" width="128" height="30"><div class="mr"><span class="date" id="date"></span><button type="button" class="tt" id="tt" aria-label="Switch theme">Light</button></div></div>
+    <h1>NY Macro Entry Checker</h1>
+    <p class="sub">Work top to bottom. Tick only what has already closed on the chart. The bar at the bottom always shows the verdict.</p>
+  </header>
+
+  <section class="step">
+    <h2>Account</h2>
+    <div class="row">
+      <label class="f">Equity now<input id="eq" type="text" inputmode="decimal" placeholder="100000"></label>
+      <label class="f">Peak equity<input id="pk" type="text" inputmode="decimal" placeholder="100000"></label>
+    </div>
+    <div class="row">
+      <label class="f">Loss so far today (%)<input id="dl" type="text" inputmode="decimal" placeholder="0"></label>
+      <label class="f">VIX tier (08:15 ET)
+        <select id="vix"><option value="1">T1 · under 15</option><option value="2">T2 · 15 to 20</option><option value="3">T3 · over 20</option></select></label>
+    </div>
+    <label class="tick"><input id="prob" type="checkbox"><span>On probation after a 48-hour halt</span></label>
+    <div id="state" class="state nu"></div>
+  </section>
+
+  <section class="step">
+    <h2>Setup</h2>
+    <div class="row">
+      <label class="f">Instrument<select id="ins"><option>US30</option><option>UK100</option><option>Gold</option><option>USD/JPY</option><option selected>GBP/USD</option><option>EUR/USD</option><option>USD/CAD</option></select></label>
+      <label class="f">Play<select id="play"><option value="A">A · 20 EMA continuation</option><option value="B">B · 50 SMA deep pullback</option><option value="C1">C1 · 200 SMA rejection</option><option value="C2">C2 · 200 SMA breakout retest</option></select></label>
+    </div>
+    <label class="tick" id="eurow" hidden><input id="eur" type="checkbox"><span>EUR/USD eligible: Bund–UST spread broke its 20-day range, or an ECB or Eurozone catalyst is due within 24 hours</span></label>
+    <div class="seg" role="group" aria-label="Direction"><button id="long" aria-pressed="true">Long</button><button id="short" aria-pressed="false">Short</button></div>
+  </section>
+
+  <section class="step">
+    <h2>Safety checks <span class="tag">Tick only if broken</span></h2>
+    <label class="tick bad"><input id="v1" type="checkbox"><span>Within ±2 minutes of CPI, NFP or FOMC</span></label>
+    <label class="tick bad"><input id="v2" type="checkbox"><span>Another correlated position is open that is not listed below</span></label>
+  </section>
+
+  <section class="step">
+    <h2>Positions you hold now</h2>
+    <p class="note">Set what you are holding now. The checker blocks any trade it cannot be held alongside.</p>
+    <div class="row" id="opens"></div>
+  </section>
+
+  <section class="step">
+    <h2>The seven gates <span class="tag">1–3 required</span></h2>
+    <p class="note">Tick a gate only when every point under "What counts" is true on closed candles. Gates 1, 2 and 3 are mandatory; the score needs 60% or more.</p>
+    <div id="gates"></div>
+  </section>
+
+  <section class="step">
+    <details class="fold"><summary>A+ tests <span class="tag" style="margin-left:8px">100% score only</span></summary><div class="inner">
+    <label class="tick"><input class="ap" type="checkbox"><span>Full stack with the 200 SMA rising or falling, not flat</span></label>
+    <label class="tick"><input class="ap" type="checkbox"><span>Three or more stacked references in the zone</span></label>
+    <label class="tick"><input class="ap" type="checkbox"><span>SMT non-confirmation from two references</span></label>
+    <p class="note">The fourth test, R:R of 3 or more with VIX under 20, is read from your prices below. The 100% score is read from the gates.</p>
+</div></details>
+  </section>
+
+  <section class="step">
+    <h2>Prices and size</h2>
+    <div class="row">
+      <label class="f">Entry<input id="en" type="text" inputmode="decimal"></label>
+      <label class="f">Stop (beyond sweep + buffer)<input id="sl" type="text" inputmode="decimal"></label>
+    </div>
+    <div class="row">
+      <label class="f">TP1 (nearest opposing level)<input id="tp" type="text" inputmode="decimal"></label>
+      <label class="f">Spread (price units)<input id="sp" type="text" inputmode="decimal" placeholder="0"></label>
+    </div>
+    <label class="f">Value of a 1.0 price move per 1 lot, in account currency
+      <input id="pv" type="text" inputmode="decimal"></label>
+    <p class="note" id="pvn"></p>
+  </section>
+
+  <section class="step">
+    <details class="fold"><summary>Before you send the order <span class="tag" style="margin-left:8px">Reminder</span></summary><div class="inner">
+    <label class="tick"><input class="pre" type="checkbox"><span>The trigger candle has closed (no entering on a candle still forming)</span></label>
+    <label class="tick"><input class="pre" type="checkbox"><span>Entry is within 0.25R of the trigger close (no chasing)</span></label>
+    <label class="tick"><input class="pre" type="checkbox"><span>Hard stop goes in with the order and is never widened</span></label>
+    <label class="tick"><input class="pre" type="checkbox"><span>Size comes from the risk figure below</span></label>
+</div></details>
+  </section>
+
+  <section id="result"></section>
+  <button class="link" id="reset">Clear all ticks and prices</button>
+  <div class="hint" id="hint"><span id="hinttxt"></span><button id="hintx" type="button">Got it</button></div>
+  <footer>Published by <a href="https://subnalysis.com">Subnalysis · subnalysis.com</a><br>A rules checklist, not investment advice. Works offline once installed.</footer>
+</main>
+
+<div class="bar" id="bar"><div><span class="dot" id="bdot"></span><div class="t"><span id="btxt"></span><div class="chips" id="chips"></div></div><div class="s" id="bscore"></div></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const REG={A:'Full stack on the last Daily close: price > 20 EMA > 50 SMA > 200 SMA (inverted for shorts)',
+ B:'Pullback-intact: close on the trend side of the 200 SMA, 50 SMA on the same side, and the 20 EMA far enough away for 1:2',
+ C1:'Pullback-intact: close on the trend side of the 200 SMA and the 50 SMA on the same side',
+ C2:'Transition: Daily close beyond the 200 SMA zone far edge with a body of 50%+ of range, 20 EMA already beyond the 200 SMA, retest within 5 sessions'};
+const SMT={'UK100':'US30, or GBP/USD (inverse)','Gold':'DXY (inverse), or silver (XAGUSD)','USD/CAD':'DXY, or WTI crude (inverse)','US30':'SPX500 or NAS100','GBP/USD':'EUR/USD, or DXY (inverse)','EUR/USD':'GBP/USD, or DXY (inverse)','USD/JPY':'DXY or the US 10-year yield'};
+const MAC={
+ 'US30':['DXY is not against the trade (neutral is fine if the yield agrees)','US 10-year yield agrees vs its 20-day average (falling supports longs)'],
+ 'UK100':['Sterling (GBP/USD) is not against the trade (strong sterling weighs on longs)','UK 10-year gilt yield agrees vs its 20-day average (falling supports longs)'],
+ 'Gold':['DXY agrees, inverse (bearish DXY supports longs; neutral is fine if the yield agrees)','US 10-year yield agrees vs its 20-day average, inverse (falling supports longs)'],
+ 'USD/JPY':['DXY bias agrees (neutral is fine if the spread agrees)','UST − JGB 10-year spread agrees vs its 20-day average'],
+ 'GBP/USD':['DXY bias agrees (neutral is fine if the spread agrees)','Gilt − UST 10-year spread agrees vs its 20-day average'],
+ 'EUR/USD':['DXY bias agrees (neutral is fine if the spread agrees)','Bund − UST 10-year spread agrees vs its 20-day average'],
+ 'USD/CAD':['DXY bias agrees (neutral is fine if the spread and oil agree)','UST − Canada 10-year spread agrees vs its 20-day average, and WTI vs its 50 SMA agrees (weak oil supports longs)']};
+const GATES=[
+ {w:20,core:1,n:'HTF Macro & Daily MA Regime',c:[()=>REG[$('play').value],
+  '200 SMA slope is not against the trade (rising or flat for longs, falling or flat for shorts)',
+  'Chop OFF: 20 EMA and 50 SMA are not both flat (C2 exempt during its retest)',
+  'Chop OFF: the three averages are more than 1 × ATR apart (C2 exempt during its retest)',
+  'Chop OFF: fewer than 3 Daily closes across the 20 EMA in the last 8 sessions',
+  ()=>MAC[$('ins').value][0],
+  ()=>MAC[$('ins').value][1]]},
+ {w:20,core:1,n:'Key Level & DMA Confluence',c:['Price is inside the play’s DMA zone (average ± 0.20 × Daily ATR)',
+  'A key level is in that zone or within 0.25 × ATR: PDH/PDL, Asia or London high/low, structural support or resistance',
+  'That level was marked on the chart by 08:25 ET']},
+ {w:20,core:1,n:'LTF Execution Trigger',c:['Structure shift: M5/M15 body close beyond the last opposing swing',
+  'Validated pattern (score 75+) completed inside the zone',
+  'Shift and pattern are within six candles of each other',
+  'Pattern extreme is the sweep extreme (within 0.25 × M15 ATR) and its range is 0.5 × ATR(14) or more']},
+ {w:10,n:'Session Liquidity Sweep',c:['Price traded through a prior high or low, session or opening-range extreme, or equal highs or lows',
+  'The sweep happened into the zone',
+  'A candle closed back on the original side within 3 candles (two closes beyond is acceptance, not a sweep)']},
+ {w:10,n:'NY Killzone Timing',c:['Trigger candle closed between 08:30 and 11:00 ET','Outside every news freeze']},
+ {w:10,n:'SMT Divergence',c:['The instrument made the new extreme',()=>'Reference failed to confirm within ±1 candle: '+SMT[$('ins').value]]},
+ {w:10,n:'VIX & Geopolitical Check',c:['VIX tier read at 08:15 ET (live against prior close, higher tier governs)',
+  'VIX is up less than 15% on the prior close','No unresolved geopolitical escalation touching this instrument in the last 24 hours']}
+];
+const txt=x=>typeof x==='function'?x():x;
+function labels(){document.querySelectorAll('[data-fn]').forEach(e=>{const[i,j]=e.dataset.fn.split('-');e.textContent=txt(GATES[i].c[j])})}
+const PV={'US30':['1','Many brokers pay 1 per point per lot. Check yours.'],'GBP/USD':['100000','Standard lot, USD account. Convert if your account is not in USD.'],
+ 'UK100':['1','Many brokers pay 1 per point per lot, in GBP. Check yours and convert.'],'Gold':['100','Usually 100 oz per lot, so 100 per 1.00 move. Check yours.'],'USD/CAD':['auto','Standard lot: 100000 CAD per 1.0, shown here in USD at your entry price.'],
+ 'EUR/USD':['100000','Standard lot, USD account. Convert if your account is not in USD.'],'USD/JPY':['auto','Standard lot: 100000 yen per 1.0, shown here in USD at your entry price.']};
+const INS=['US30','UK100','Gold','USD/JPY','GBP/USD','EUR/USD','USD/CAD'];
+$('opens').innerHTML=INS.map(n=>`<label class="f">${n}<select class="open" data-i="${n}"><option value="">None</option><option value="long">Long</option><option value="short">Short</option></select></label>`).join('');
+$('opens').style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+const USDC=['GBP/USD','EUR/USD','USD/JPY','USD/CAD','Gold'],EQ=['US30','UK100'];
+function corr(){const me=$('ins').value;let out=null;
+  document.querySelectorAll('.open').forEach(s=>{const o=s.dataset.i,d=s.value;if(!d||out)return;
+    if(o===me)out=`Already holding ${o}. One position per instrument.`;
+    else if(USDC.includes(o)&&USDC.includes(me))out=`Correlation lock: ${o} and ${me} are both in the USD cluster.`;
+    else if(EQ.includes(o)&&EQ.includes(me))out=`Correlation lock: ${o} and ${me} are both equity indices.`;
+    else if(((o==='USD/JPY'&&EQ.includes(me))||(me==='USD/JPY'&&EQ.includes(o)))&&d===dir)out=`Correlation lock: ${o} and ${me} take the same risk direction.`});
+  return out}
+const num=id=>{const v=parseFloat(String($(id).value).replace(/,/g,''));return isFinite(v)?v:null};
+const f=(x,d=2)=>x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+let dir='long';
+const store={get(k){try{return localStorage.getItem('nymf_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('nymf_'+k,v)}catch(e){}}};
+
+$('gates').innerHTML=GATES.map((g,i)=>`<div class="gate" data-g="${i}"><label class="grow"><input type="checkbox" class="gc" data-g="${i}"><span class="gn">${i+1}</span><span class="gtt"><b>${g.n}</b><small>${g.w}% of score${g.core?' · required':''}</small></span><span class="pill" id="gp${i}">Not yet</span></label>`+
+ `<details><summary>What counts</summary><ul class="sub">`+g.c.map((t,j)=>`<li data-fn="${i}-${j}">${txt(t)}</li>`).join('')+`</ul></details></div>`).join('');
+(function(){const r=document.documentElement,b=document.getElementById('tt');const set=t=>{r.setAttribute('data-theme',t);b.textContent=t==='dark'?'Light':'Dark';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='dark'?'#0B0E14':'#F5F6F8'};
+  set(r.getAttribute('data-theme')||'dark');b.addEventListener('click',()=>{const t=r.getAttribute('data-theme')==='dark'?'light':'dark';set(t);try{localStorage.setItem('nymf_theme',t)}catch(e){}})})();
+document.getElementById('date').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+
+function compute(){
+  const eq=num('eq'),pk=num('pk'),used=num('dl')||0,vix=+$('vix').value,prob=$('prob').checked;
+  const gp=GATES.map((g,i)=>{const bx=[...document.querySelectorAll(`.gc[data-g="${i}"]`)];const k=bx.filter(b=>b.checked).length;
+    return{k,n:bx.length,pass:k===bx.length}});
+  const score=GATES.reduce((a,g,i)=>a+(gp[i].pass?g.w:0),0);
+  const coreOk=[0,1,2].every(i=>gp[i].pass);
+  const dd=(eq&&pk)?(eq/pk-1)*100:0;
+  let st='peak';
+  if(dd<=-4)st='halt';else if(dd<=-2.5||prob)st='soft';else if(dd<=-1)st='normal';
+  const R={peak:[.75,1],normal:[.5,.75],soft:[.25,.25]};
+  const blockers=[],waits=[],notes=[];
+  if(st==='halt')blockers.push('Hard drawdown reached (−4.0% from peak). Halt, close everything, run the 48-hour audit.');
+  if($('v1').checked)blockers.push('News freeze is live (±2 minutes of CPI, NFP, FOMC). No orders.');
+  if($('v2').checked)blockers.push('Correlation lock: a correlated position is already open.');
+  const cb=corr();if(cb)blockers.push(cb);
+  if($('ins').value==='EUR/USD'&&!$('eur').checked)waits.push('EUR/USD is not eligible yet (Bund spread or ECB catalyst).');
+  const missing=[0,1,2].filter(i=>!gp[i].pass).map(i=>`Gate ${i+1}: ${GATES[i].n}`);
+  if(!coreOk)waits.push('Still needed: '+missing.join('; ')+'.');
+  
+  const limit=st==='soft'?.75:1.0,remain=limit-used;
+  if(remain<=0)blockers.push(`Daily loss limit used up (${f(limit)}%). Stand down until 08:00 ET next trading day.`);
+  // price checks
+  const en=num('en'),sl=num('sl'),tp=num('tp'),sp=num('sp')||0;
+  let rr=null,stopD=null,priceOk=null;
+  if(en!=null&&sl!=null&&tp!=null){
+    const good=dir==='long'?(sl<en&&tp>en):(sl>en&&tp<en);
+    if(!good){blockers.push(`Prices do not fit a ${dir}: stop must be ${dir==='long'?'below':'above'} entry and TP1 ${dir==='long'?'above':'below'} it.`);priceOk=false}
+    else{stopD=Math.abs(en-sl)+sp;rr=Math.round(Math.abs(tp-en)/stopD*1e6)/1e6;priceOk=true;
+      if(rr<2)blockers.push(`R:R to the first opposing level is ${f(rr)}, below the 1:2 minimum.`)}}
+  // risk
+  let risk=R[st][0],tier=score>=90?'Full':score>=80?'Standard':'Reduced';
+  const aplus=score===100&&[...document.querySelectorAll('.ap')].every(b=>b.checked)&&rr!=null&&rr>=3&&vix<3;
+  if(aplus&&st!=='soft'){risk=R[st][1];notes.push('A+ uplift applied.')}
+  if(score<90&&score>=60&&score<80){const h=Math.max(.25,risk/2);if(h<risk)notes.push('Score 60 to 70%: half base risk.');risk=h}
+  if(vix===3){const h=Math.max(.25,risk/2);if(h<risk)notes.push('VIX over 20: risk halved.');risk=h}
+  if(!gp[6].pass&&risk>.25){risk=.25;notes.push('VIX/geopolitics gate failed: risk capped at 0.25%.')}
+  risk=Math.min(risk,1.0);
+  if(remain>0&&risk>remain){risk=remain;notes.push(`Risk trimmed to the ${f(remain)}% left in today’s loss budget.`)}
+  let pv=num('pv');
+  if($('pv').dataset.auto==='1'&&en)pv=100000/en;
+  const amt=eq?eq*risk/100:null;
+  let lots=null;
+  if(amt!=null&&stopD&&pv){lots=Math.floor(amt/(stopD*pv)*100)/100}
+  return{waits,score,gp,coreOk,st,dd,blockers,notes,risk,tier,aplus,rr,stopD,amt,lots,pv,limit,remain,en,sl,tp,vix};
+}
+
+const SN={peak:'Peak band',normal:'Normal band',soft:'Soft drawdown',halt:'Hard drawdown: HALT'};
+function render(){
+  labels();
+  $('eurow').hidden=$('ins').value!=='EUR/USD';
+  const r=compute();
+  // drawdown state chip
+  const sc=$('state');sc.className='state '+(r.st==='halt'?'st':r.st==='soft'?'wa':r.st==='peak'?'go':'nu');
+  sc.innerHTML=`<span>${SN[r.st]}<small>${num('eq')&&num('pk')?'Drawdown '+f(r.dd)+'% from peak':'Add equity and peak to read your risk state'}</small></span><span>${f(r.st==='halt'?0:({peak:.75,normal:.5,soft:.25})[r.st])}% base</span>`;
+  r.gp.forEach((g,i)=>{const p=$('gp'+i);p.textContent=g.pass?'Met':'Not yet';p.className='pill'+(g.pass?' p':'')});
+  const ok=!r.blockers.length&&!r.waits.length;
+  const grade=r.aplus?'A+':r.score>=90?'A':r.score>=80?'B':'C';
+  let cls,word,sub;
+  if(r.st==='halt'){cls='st';word='NO TRADE';sub='Hard drawdown halt'}
+  else if(r.blockers.length){cls='st';word='NO TRADE';sub=r.blockers.length+' hard rule'+(r.blockers.length>1?'s':'')+' broken'}
+  else if(r.waits.length){cls='wa';word='WAIT';sub='Setup forming · '+r.score+'%'}
+  else{cls='go';word='VALID';sub=f(r.risk)+'% risk · grade '+grade}
+  const dot={go:'var(--go)',wa:'var(--warn)',st:'var(--stop)'}[cls];
+  $('bdot').style.background=dot;$('btxt').innerHTML=`<span style="color:${dot}">${word}</span><small>${sub}</small>`;$('chips').innerHTML=r.gp.map((g,i)=>`<i class="${g.pass?'on':''} ${i<3?'core':''}"></i>`).join('');$('bscore').textContent=r.score+'%';
+  let h=`<h2 class="vh">Verdict</h2><div class="big ${cls}"><div class="v">${word}</div>`;
+  if(r.blockers.length)h+='<div style="font-size:13.5px">A broken hard rule cannot be cancelled out by anything else on the checklist.</div><ul>'+r.blockers.map(b=>`<li>${b}</li>`).join('')+'</ul>';
+  else if(r.waits.length)h+='<div style="font-size:13.5px">Not confirmed yet. Do not enter on a candle that has not closed.</div><ul>'+r.waits.map(b=>`<li>${b}</li>`).join('')+'</ul>';
+  else h+=`<div style="font-size:13.5px">Score ${r.score}%, grade ${grade}${r.tier==='Reduced'?' (reduced size)':''}. ${$('ins').value} ${dir}, play ${$('play').value}.</div>`;
+  if(r.notes.length)h+='<ul>'+r.notes.map(b=>`<li>${b}</li>`).join('')+'</ul>';
+  h+='</div>';
+  if(r.coreOk&&!r.blockers.length){
+    h+=`<div class="kv"><div><small>Score · grade</small><b>${r.score}% · ${grade}</b></div><div><small>Risk this trade</small><b>${ok?f(r.risk)+'%':'–'}</b></div>`+
+       `<div><small>Risk amount</small><b>${ok&&r.amt!=null?f(r.amt,0):'–'}</b></div><div><small>Position size (lots)</small><b>${ok&&r.lots!=null?f(r.lots):'–'}</b></div>`+
+       `<div><small>Stop distance (+ spread)</small><b>${r.stopD!=null?f(r.stopD,r.en>500?1:5):'–'}</b></div><div><small>R:R to TP1</small><b>${r.rr!=null?f(r.rr):'–'}</b></div></div>`;
+    if(ok&&r.lots==null)h+='<p class="note">Add equity, entry, stop, TP1 and the move value to get the lot size.</p>';
+    if(ok&&r.lots!=null&&r.lots<0.01)h+='<p class="note">Size is below 0.01 lots. The stop is too wide for this risk. Skip it or wait for a tighter one.</p>';
+  }
+  if(ok)h+=`<div class="after"><b>After entry</b><span>Hard stop placed with the order. Close 50% at TP1, then stop to breakeven.</span><span>Time stop: no displacement in 5 candles (M5) or 3 (M15) and under +1R, exit.</span><span>Check the Daily close at 17:00 ET. Exit by the 5th close, and Friday 15:00 ET unless TP1 is banked.</span></div>`;
+  $('result').innerHTML=h;
+  ['eq','pk'].forEach(k=>store.set(k,$(k).value));store.set('dl',$('dl').value);store.set('dlday',new Date().toDateString());store.set('ins',$('ins').value);store.set('dir',dir);store.set('opens',JSON.stringify([...document.querySelectorAll('.open')].map(s=>s.value)));store.set('prob',$('prob').checked?'1':'0');store.set('vix',$('vix').value);
+}
+function preset(){const p=PV[$('ins').value];const el=$('pv');
+  if(p[0]==='auto'){el.value='';el.dataset.auto='1';el.placeholder='auto from entry';el.disabled=true}
+  else{el.dataset.auto='0';el.disabled=false;el.value=p[0]}
+  $('pvn').textContent=p[1]}
+$('ins').addEventListener('change',()=>{preset();render()});
+[['long','short'],['short','long']].forEach(([a,b])=>$(a).addEventListener('click',()=>{dir=a;$(a).setAttribute('aria-pressed','true');$(b).setAttribute('aria-pressed','false');render()}));
+document.addEventListener('input',render);document.addEventListener('change',render);
+$('bar').addEventListener('click',()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}));
+$('reset').addEventListener('click',()=>{document.querySelectorAll('input[type=checkbox]').forEach(b=>{if(b.id!=='prob')b.checked=false});document.querySelectorAll('.open').forEach(s=>s.value='');['en','sl','tp','sp'].forEach(k=>$(k).value='');render()});
+['eq','pk'].forEach(k=>{const v=store.get(k);if(v)$(k).value=v});
+if(store.get('dlday')===new Date().toDateString()&&store.get('dl'))$('dl').value=store.get('dl');
+if(store.get('ins')&&INS.includes(store.get('ins')))$('ins').value=store.get('ins');
+if(store.get('dir')==='short'){dir='short';$('short').setAttribute('aria-pressed','true');$('long').setAttribute('aria-pressed','false')}
+try{const o=JSON.parse(store.get('opens')||'[]');document.querySelectorAll('.open').forEach((s,i)=>{if(['long','short'].includes(o[i]))s.value=o[i]})}catch(e){}
+if(store.get('prob')==='1')$('prob').checked=true;if(store.get('vix'))$('vix').value=store.get('vix');
+preset();render();
+// installable web app: offline cache + iOS install hint
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+(function(){const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  let seen=null;try{seen=localStorage.getItem('nymf_hint')}catch(e){}
+  if(standalone||seen)return;
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  $('hinttxt').textContent=ios?'Install: tap the Share button in Safari, then Add to Home Screen.':'Install: use your browser menu, Install app or Add to Home screen.';
+  $('hint').classList.add('show');
+  $('hintx').addEventListener('click',()=>{$('hint').classList.remove('show');store.set('hint','1')});
+})();
+</script>
+
+</body></html>
