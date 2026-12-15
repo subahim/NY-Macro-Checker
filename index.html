@@ -36,6 +36,7 @@
   --warn:#b9822a; --warn-t:rgba(185,130,42,.10); --core:#3b6e9e; --navy-t:rgba(86,95,112,.07); --on:#ffffff;
   --barbg:#ffffff; --baron:#12151c; color-scheme:light}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--ink);font:400 14px/1.5 var(--sans);margin:0;-webkit-text-size-adjust:100%;counter-reset:st;-webkit-font-smoothing:antialiased;
   padding-block:calc(12px + env(safe-area-inset-top,0px)) 150px;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
@@ -160,6 +161,18 @@ footer{font:400 11px/1.6 var(--sans);color:var(--dim);text-align:center;padding:
     <div class="seg" role="group" aria-label="Direction"><button id="long" aria-pressed="true">Long</button><button id="short" aria-pressed="false">Short</button></div>
   </section>
 
+  <section class="step" id="pfsec">
+    <h2>Which play? <span class="tag">From your Daily chart</span></h2>
+    <p class="note">Answer from the last Daily close. The checker names the play and sets it in step 02.</p>
+    <label class="f">Price is inside the zone of
+      <select id="zone"><option value="">Choose…</option><option value="ema">20 EMA</option><option value="sma50">50 SMA</option><option value="sma200">200 SMA</option></select></label>
+    <label class="tick pfq" data-z="ema"><input id="fs" type="checkbox"><span>Full stack on the last Daily close: price &gt; 20 EMA &gt; 50 SMA &gt; 200 SMA (inverted for shorts)</span></label>
+    <label class="tick pfq" data-z="sma50 sma200"><input id="ts" type="checkbox"><span>Close is on the trend side of the 200 SMA, with the 50 SMA on the same side</span></label>
+    <label class="tick pfq" data-z="sma50"><input id="far" type="checkbox"><span>20 EMA is far enough away for 1:2</span></label>
+    <label class="tick pfq" data-z="sma200"><input id="brk" type="checkbox"><span>Breakout retest: Daily close beyond the far edge of the 200 zone with a body of 50%+ of range, 20 EMA already beyond the 200 SMA, retest within 5 sessions</span></label>
+    <div id="pfres" class="state nu"></div>
+  </section>
+
   <section class="step">
     <h2>Safety checks <span class="tag">Tick only if broken</span></h2>
     <label class="tick bad"><input id="v1" type="checkbox"><span>Within ±2 minutes of CPI, NFP or FOMC</span></label>
@@ -275,7 +288,7 @@ function corr(){const me=$('ins').value;let out=null;
   return out}
 const num=id=>{const v=parseFloat(String($(id).value).replace(/,/g,''));return isFinite(v)?v:null};
 const f=(x,d=2)=>x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
-let dir='long';
+let dir='long',PF=null,manual=false;
 const store={get(k){try{return localStorage.getItem('nymf_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('nymf_'+k,v)}catch(e){}}};
 
 $('gates').innerHTML=GATES.map((g,i)=>`<div class="gate" data-g="${i}"><label class="grow"><input type="checkbox" class="gc" data-g="${i}"><span class="gn">${i+1}</span><span class="gtt"><b>${g.n}</b><small>${g.w}% of score${g.core?' · required':''}</small></span><span class="pill" id="gp${i}">Not yet</span></label>`+
@@ -284,6 +297,21 @@ $('gates').innerHTML=GATES.map((g,i)=>`<div class="gate" data-g="${i}"><label cl
   set(r.getAttribute('data-theme')||'dark');b.addEventListener('click',()=>{const t=r.getAttribute('data-theme')==='dark'?'light':'dark';set(t);try{localStorage.setItem('nymf_theme',t)}catch(e){}})})();
 document.getElementById('date').textContent=new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 
+function pf(){
+  const z=$('zone').value,fs=$('fs').checked,ts=$('ts').checked,far=$('far').checked,brk=$('brk').checked;
+  document.querySelectorAll('.pfq').forEach(e=>{e.hidden=!(z&&e.dataset.z.split(' ').includes(z))});
+  let play=null,msg='Choose which average zone price is in.',why='';
+  if(z==='ema'){if(fs){play='A';why='Full stack, price in the 20 EMA zone.'}else msg='No play: A needs a full stack on the last Daily close.'}
+  else if(z==='sma50'){if(ts&&far){play='B';why='Pullback to the 50 SMA zone, structure intact, 20 EMA far enough for 1:2.'}else msg='No play yet: B needs the close on the trend side of the 200 SMA (50 SMA same side) and the 20 EMA far enough for 1:2.'}
+  else if(z==='sma200'){if(brk){play='C2';why='Breakout beyond the 200 zone, now retesting.'}else if(ts){play='C1';why='Rejection at the 200 SMA zone, structure intact.'}else msg='No play: C1 needs the close on the trend side of the 200 SMA with the 50 SMA on the same side. Tick the breakout retest for C2.'}
+  PF={play,msg};
+  const el=$('pfres');
+  if(play){if(!manual)$('play').value=play;
+    const diff=manual&&$('play').value!==play;
+    el.className='state '+(diff?'wa':'go');
+    el.innerHTML=`<span>Play ${play}<small>${diff?'You set play '+$('play').value+' by hand. Your answers point to '+play+'.':why}</small></span><span>${$('play').value===play?'SET':'CHECK'}</span>`}
+  else{el.className='state '+(z?'wa':'nu');el.innerHTML=`<span>${z?'No play':'Not chosen'}<small>${msg}</small></span><span>–</span>`}
+}
 function compute(){
   const eq=num('eq'),pk=num('pk'),used=num('dl')||0,vix=+$('vix').value,prob=$('prob').checked;
   const gp=GATES.map((g,i)=>{const bx=[...document.querySelectorAll(`.gc[data-g="${i}"]`)];const k=bx.filter(b=>b.checked).length;
@@ -299,6 +327,7 @@ function compute(){
   if($('v1').checked)blockers.push('News freeze is live (±2 minutes of CPI, NFP, FOMC). No orders.');
   if($('v2').checked)blockers.push('Correlation lock: a correlated position is already open.');
   const cb=corr();if(cb)blockers.push(cb);
+  if(PF&&!PF.play&&!manual)waits.push(PF.msg);
   if($('ins').value==='EUR/USD'&&!$('eur').checked)waits.push('EUR/USD is not eligible yet (Bund spread or ECB catalyst).');
   const missing=[0,1,2].filter(i=>!gp[i].pass).map(i=>`Gate ${i+1}: ${GATES[i].n}`);
   if(!coreOk)waits.push('Still needed: '+missing.join('; ')+'.');
@@ -332,6 +361,7 @@ function compute(){
 
 const SN={peak:'Peak band',normal:'Normal band',soft:'Soft drawdown',halt:'Hard drawdown: HALT'};
 function render(){
+  pf();
   labels();
   $('eurow').hidden=$('ins').value!=='EUR/USD';
   const r=compute();
@@ -371,9 +401,11 @@ function preset(){const p=PV[$('ins').value];const el=$('pv');
   $('pvn').textContent=p[1]}
 $('ins').addEventListener('change',()=>{preset();render()});
 [['long','short'],['short','long']].forEach(([a,b])=>$(a).addEventListener('click',()=>{dir=a;$(a).setAttribute('aria-pressed','true');$(b).setAttribute('aria-pressed','false');render()}));
+['input','change'].forEach(e=>$('play').addEventListener(e,()=>{manual=true}));
+$('pfsec').addEventListener('change',()=>{manual=false});
 document.addEventListener('input',render);document.addEventListener('change',render);
 $('bar').addEventListener('click',()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}));
-$('reset').addEventListener('click',()=>{document.querySelectorAll('input[type=checkbox]').forEach(b=>{if(b.id!=='prob')b.checked=false});document.querySelectorAll('.open').forEach(s=>s.value='');['en','sl','tp','sp'].forEach(k=>$(k).value='');render()});
+$('reset').addEventListener('click',()=>{document.querySelectorAll('input[type=checkbox]').forEach(b=>{if(b.id!=='prob')b.checked=false});document.querySelectorAll('.open').forEach(s=>s.value='');$('zone').value='';manual=false;['en','sl','tp','sp'].forEach(k=>$(k).value='');render()});
 ['eq','pk'].forEach(k=>{const v=store.get(k);if(v)$(k).value=v});
 if(store.get('dlday')===new Date().toDateString()&&store.get('dl'))$('dl').value=store.get('dl');
 if(store.get('ins')&&INS.includes(store.get('ins')))$('ins').value=store.get('ins');
